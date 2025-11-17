@@ -397,3 +397,6 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 .idea/
+
+Web.Api/wwwroot/books/
+Web.Api/wwwroot/images/

@@ -4,6 +4,7 @@ using Application.Books.Dto;
 using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.StaticFiles;
 
 namespace Web.Api.Controllers;
 
@@ -12,8 +13,13 @@ namespace Web.Api.Controllers;
 public class BooksController : ControllerBase
 {
     private readonly IBookService _service;
+    private readonly IFileStorageService _fileStorage;
     
-    public BooksController(IBookService service) => _service = service;
+    public BooksController(IBookService service, IFileStorageService fileStorage)
+    {
+        _service = service;
+        _fileStorage = fileStorage;
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetAll() =>
@@ -29,7 +35,7 @@ public class BooksController : ControllerBase
 
     [Authorize]
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] AddBookDto dto)
+    public async Task<IActionResult> Create([FromForm] AddBookDto dto)
     {
         var id = await _service.AddBookAsync(dto);
         return CreatedAtAction(nameof(GetById), new { id }, null);
@@ -37,7 +43,7 @@ public class BooksController : ControllerBase
 
     [Authorize]
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateBookDto dto)
+    public async Task<IActionResult> Update(int id, [FromForm] UpdateBookDto dto)
     {
         var updatedDto = dto with { Id = id };
         await _service.UpdateBookAsync(updatedDto);
@@ -72,5 +78,29 @@ public class BooksController : ControllerBase
             return Unauthorized();
         await _service.AddCommentAsync(new AddBookCommentDto(id, content), userId);
         return Ok();
+    }
+    
+    [HttpGet("{id:int}/download")]
+    public async Task<IActionResult> Download(int id)
+    {
+        var book = await _service.GetBookByIdAsync(id);
+        if (book == null) return NotFound();
+
+        var relative = book.FileUrl;
+        if (string.IsNullOrWhiteSpace(relative))
+            return NotFound();
+
+        var physical = _fileStorage.GetPhysicalPath(relative);
+        if (!System.IO.File.Exists(physical))
+            return NotFound();
+        
+        var provider = new FileExtensionContentTypeProvider();
+        if (!provider.TryGetContentType(physical, out var contentType))
+            contentType = "application/octet-stream";
+
+        var fileName = Path.GetFileName(physical);
+        var stream = System.IO.File.OpenRead(physical);
+        
+        return File(stream, contentType, fileName);
     }
 }

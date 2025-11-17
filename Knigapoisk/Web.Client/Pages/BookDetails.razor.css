@@ -1,0 +1,67 @@
+.book-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.book-layout {
+    display: flex;
+    gap: 40px;
+}
+
+.left-column {
+    width: 240px;
+}
+
+.book-cover-large {
+    width: 240px;
+    height: 350px;
+    object-fit: cover;
+    border-radius: 10px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+    transition: .2s ease;
+}
+
+.book-cover-large:hover {
+    transform: scale(1.03);
+}
+
+.right-column {
+    flex: 1;
+}
+
+.title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.book-title {
+    font-weight: 700;
+    margin-right: 20px;
+}
+
+.download-btn {
+    background: #1976d2;
+    color: white;
+    border: none;
+    padding: 8px 18px;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .15s ease;
+}
+
+.download-btn:hover {
+    background: #1565c0;
+}
+
+.rating-text {
+    color: #666;
+}
+
+.description-text {
+    line-height: 1.6;
+    white-space: pre-line;
+}

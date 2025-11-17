@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http;
+
 namespace Application.Books.Dto;
 
-public record UpdateBookDto(int Id, string Title, string Description, string? ImageUrl, string? FileUrl, decimal Rating);
+public record UpdateBookDto(int Id, string Title, string Description, IFormFile? ImageUrl, IFormFile? FileUrl, decimal Rating);

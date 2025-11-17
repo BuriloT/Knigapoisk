@@ -9,14 +9,20 @@ namespace Infrastructure.Services;
 public class BookService : IBookService
 {
     private readonly ApplicationDbContext _context;
+    private readonly IFileStorageService _fileStorage;
     
-    public BookService(ApplicationDbContext context) => _context = context;
+    public BookService(ApplicationDbContext context, IFileStorageService fileStorage)
+    {
+        _context = context;
+        _fileStorage = fileStorage;
+    }
 
     public async Task<IEnumerable<BookDto>> GetAllBooksAsync()
     {
         return await _context.Books
             .AsNoTracking()
             .Include(x => x.Comments)
+                .ThenInclude(c => c.User)
             .Select(x => new BookDto
             {
                 Id = x.Id,
@@ -28,6 +34,7 @@ public class BookService : IBookService
                 Comments = x.Comments
                     .Select(c => new BookCommentDto(
                         c.UserId,
+                        c.User.UserName,
                         c.Content,
                         c.CreatedAt
                     )).ToList()
@@ -40,6 +47,7 @@ public class BookService : IBookService
         var x = await _context.Books
             .AsNoTracking()
             .Include(x => x.Comments)
+                .ThenInclude(c => c.User)
             .FirstOrDefaultAsync(x => x.Id == bookId);
 
         return x is null
@@ -55,6 +63,7 @@ public class BookService : IBookService
                 Comments = x.Comments
                     .Select(c => new BookCommentDto(
                         c.UserId,
+                        c.User.UserName,
                         c.Content,
                         c.CreatedAt
                     )).ToList()
@@ -67,10 +76,15 @@ public class BookService : IBookService
         {
             Title = dto.Title,
             Description = dto.Description,
-            ImageUrl = dto.ImageUrl,
-            FileUrl = dto.FileUrl,
             Rating = dto.Rating
         };
+        
+        if (dto.ImageUrl != null)
+            entity.ImageUrl = await _fileStorage.SaveFileAsync(dto.ImageUrl, "images");
+        
+        if (dto.FileUrl != null)
+            entity.FileUrl = await _fileStorage.SaveFileAsync(dto.FileUrl, "books");
+        
         _context.Books.Add(entity);
         await _context.SaveChangesAsync();
         return entity.Id;
@@ -83,9 +97,23 @@ public class BookService : IBookService
         
         entity.Title = dto.Title;
         entity.Description = dto.Description;
-        entity.ImageUrl = dto.ImageUrl;
-        entity.FileUrl = dto.FileUrl;
         entity.Rating = dto.Rating;
+        
+        if (dto.ImageUrl != null)
+        {
+            if (!string.IsNullOrWhiteSpace(entity.ImageUrl))
+                _fileStorage.DeleteFile(entity.ImageUrl);
+
+            entity.ImageUrl = await _fileStorage.SaveFileAsync(dto.ImageUrl, "images");
+        }
+        
+        if (dto.FileUrl != null)
+        {
+            if (!string.IsNullOrWhiteSpace(entity.FileUrl))
+                _fileStorage.DeleteFile(entity.FileUrl);
+
+            entity.FileUrl = await _fileStorage.SaveFileAsync(dto.FileUrl, "books");
+        }
         
         await _context.SaveChangesAsync();
     }

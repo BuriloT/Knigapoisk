@@ -18,6 +18,17 @@ builder.Services.AddIdentity<User, IdentityRole>()
     .AddDefaultTokenProviders();
 
 builder.Services.AddScoped<Application.Books.IBookService, Infrastructure.Services.BookService>();
+builder.Services.AddScoped<Application.Books.IFileStorageService, Infrastructure.Services.FileStorageService>();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowBlazorDevClient", policy =>
+    {
+        policy.WithOrigins("http://localhost:5110")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
 
 builder.Services.AddAuthentication(options =>
     {
@@ -43,6 +54,8 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
+app.UseCors("AllowBlazorDevClient");
+
 app.UseSwagger();
 app.UseSwaggerUI();
 
@@ -52,5 +65,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.UseStaticFiles();
 
 app.Run();

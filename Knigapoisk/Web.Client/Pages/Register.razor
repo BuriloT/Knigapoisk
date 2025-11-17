@@ -1,0 +1,123 @@
+@page "/register"
+
+@using Web.Client.Services
+@using Application.Auth.Dto
+@using MudBlazor
+@inject AuthApiService Auth
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.ExtraSmall" Class="pt-10">
+
+    <MudPaper Elevation="8" Class="p-8 rounded-xl" Style="background: #ffffffee; backdrop-filter: blur(6px);">
+
+        <MudText Typo="Typo.h4" Align="Align.Center" Class="mb-2" Style="font-weight:700;">
+            Регистрация
+        </MudText>
+
+        <MudText Typo="Typo.body1" Align="Align.Center" Class="mb-6" Style="color: #616161;">
+            Создайте аккаунт
+        </MudText>
+
+        <MudForm @ref="form">
+
+            <MudTextField @bind-Value="Email"
+                          Label="Email"
+                          Variant="Variant.Outlined"
+                          FullWidth="true"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Email"
+                          Required="true"
+                          RequiredError="Введите email"
+                          Class="mb-4"
+                          />
+
+            <MudTextField @bind-Value="Password"
+                          Label="Пароль"
+                          Variant="Variant.Outlined"
+                          FullWidth="true"
+                          Margin="Margin.Dense"
+                          InputType="@(showPassword ? InputType.Text : InputType.Password)"
+                          Adornment="Adornment.End"
+                          AdornmentIcon="@PasswordInputIcon"
+                          OnAdornmentClick="TogglePasswordVisibility"
+                          AdornmentAriaLabel="Show Password"
+                          Required="true"
+                          RequiredError="Введите пароль"
+                          Class="mb-6"
+            />
+
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       FullWidth="true"
+                       Disabled="@loading"
+                       OnClick="OnRegister"
+                       Class="py-2 rounded-lg"
+                       Style="font-weight:600; font-size:16px;">
+                @if (loading)
+                {
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" />
+                }
+                Создать аккаунт
+            </MudButton>
+
+        </MudForm>
+
+        @if (Error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-4" Variant="Variant.Filled">
+                @Error
+            </MudAlert>
+        }
+
+        <MudText Align="Align.Center" Class="mt-5" Typo="Typo.body2">
+            Уже есть аккаунт?
+            <MudLink Href="/login" Class="ml-1" Style="font-weight:600;">
+                Войти
+            </MudLink>
+        </MudText>
+
+    </MudPaper>
+
+</MudContainer>
+
+@code {
+    private string Email = "";
+    private string Password = "";
+    private MudForm? form;
+    private string? Error;
+    private bool loading = false;
+
+    private bool showPassword = false;
+
+    private string PasswordInputIcon =>
+        showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility;
+
+    private void TogglePasswordVisibility()
+    {
+        showPassword = !showPassword;
+    }
+
+    private async Task OnRegister()
+    {
+        Error = null;
+        await form!.Validate();
+
+        if (!form.IsValid)
+            return;
+
+        loading = true;
+
+        var ok = await Auth.RegisterAsync(new RegisterDto(Email, Password));
+
+        loading = false;
+
+        if (!ok)
+        {
+            Error = "Ошибка регистрации";
+            return;
+        }
+
+        Navigation.NavigateTo("/login");
+    }
+}
