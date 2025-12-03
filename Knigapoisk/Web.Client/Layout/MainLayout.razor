@@ -1,13 +1,35 @@
-﻿@inherits LayoutComponentBase
+﻿@using Web.Client.Services
+@inherits LayoutComponentBase
+@inject AuthApiService Auth
+@inject NavigationManager Nav
+
 <div class="page">
     <main>
         <div class="top-row px-4 d-flex align-items-center justify-content-between">
             <a href="/" class="nav-link">Главная</a>
 
-            <div class="auth-links d-flex gap-4">
-                <a href="/login" class="nav-link">Вход</a>
-                <a href="/register" class="nav-link">Регистрация</a>
-            </div>
+            @if (Auth.IsAuthenticated)
+            {
+                <div class="auth-links d-flex gap-4 align-items-center">
+
+                    <a href="/profile" class="nav-link">Профиль</a>
+
+                    @if (Auth.Role == "Admin")
+                    {
+                        <a href="/admin/books" class="nav-link">Все книги</a>
+                        <a href="/admin/books/add" class="nav-link">Добавить книгу</a>
+                    }
+
+                    <a href="#" class="nav-link" @onclick="Logout">Выйти</a>
+                </div>
+            }
+            else
+            {
+                <div class="auth-links d-flex gap-4">
+                    <a href="/login" class="nav-link">Вход</a>
+                    <a href="/register" class="nav-link">Регистрация</a>
+                </div>
+            }
         </div>
 
         <article class="content px-4">
@@ -15,3 +37,11 @@
         </article>
     </main>
 </div>
+
+@code {
+    private async Task Logout()
+    {
+        await Auth.LogoutAsync();
+        Nav.NavigateTo("/");
+    }
+}

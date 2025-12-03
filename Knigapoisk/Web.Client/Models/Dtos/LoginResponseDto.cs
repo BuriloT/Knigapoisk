@@ -1,3 +1,7 @@
 namespace Web.Client.Models.Dtos;
 
-public record LoginResponseDto(string Token);
+public class LoginResponseDto
+{
+    public string accessToken { get; set; } = "";
+    public string refreshToken { get; set; } = "";
+}

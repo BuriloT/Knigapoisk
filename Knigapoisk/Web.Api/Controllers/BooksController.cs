@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Application.Books;
 using Application.Books.Dto;
-using Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
@@ -21,10 +20,12 @@ public class BooksController : ControllerBase
         _fileStorage = fileStorage;
     }
 
+    [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> GetAll() =>
         Ok(await _service.GetAllBooksAsync());
 
+    [AllowAnonymous]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
@@ -33,7 +34,7 @@ public class BooksController : ControllerBase
         return Ok(book);
     }
 
-    [Authorize]
+    [Authorize(Roles="Admin")]
     [HttpPost]
     public async Task<IActionResult> Create([FromForm] AddBookDto dto)
     {
@@ -41,7 +42,7 @@ public class BooksController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id }, null);
     }
 
-    [Authorize]
+    [Authorize(Roles="Admin")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromForm] UpdateBookDto dto)
     {
@@ -50,7 +51,7 @@ public class BooksController : ControllerBase
         return NoContent();
     }
 
-    [Authorize]
+    [Authorize(Roles="Admin")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -80,6 +81,7 @@ public class BooksController : ControllerBase
         return Ok();
     }
     
+    [AllowAnonymous]
     [HttpGet("{id:int}/download")]
     public async Task<IActionResult> Download(int id)
     {

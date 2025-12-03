@@ -1,0 +1,159 @@
+@page "/profile"
+@using Application.Profile.Dto
+@using MudBlazor
+@using Web.Client.Services
+@using UserProfileDto = Application.Profile.Dto.UserProfileDto
+@inject UserApiService UserApi
+@inject ISnackbar Snackbar
+
+<MudPaper Class="mx-auto mt-6 pa-6" Style="max-width: 500px;">
+    <MudStack Direction="Column" AlignItems="AlignItems.Center" Spacing="3">
+        
+        <label class="avatar-upload-label" style="cursor:pointer">
+            @if (!string.IsNullOrWhiteSpace(model?.AvatarUrl))
+            {
+                <img src="@model.AvatarUrl" style="width:150px; height:150px; border-radius:50%;" />
+            }
+            else
+            {
+                <MudAvatar Style="width:150px; height:150px; border-radius:50%; background-color:#ccc;" Color="Color.Default">
+                    <MudIcon Icon="@Icons.Material.Filled.Person" />
+                </MudAvatar>
+            }
+            <InputFile OnChange="HandleSelected" accept="image/*" style="display:none" />
+        </label>
+
+        <MudText Typo="Typo.subtitle2"><b>Email:</b> @model?.Email</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">
+            Участник с: @model?.CreatedAt.ToString("dd.MM.yyyy")
+        </MudText>
+
+        <MudDivider Class="my-2" />
+        
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+            @if (!isEditingUsername)
+            {
+                <MudText Typo="Typo.subtitle2" Class="m-0"><b>Username:</b> @model?.UserName</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Medium" OnClick="()=>isEditingUsername=true" />
+            }
+            else
+            {
+                <MudTextField @bind-Value="username" Variant="Variant.Outlined" Immediate="true" Style="flex:1;" />
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveUsername" Disabled="@string.IsNullOrWhiteSpace(username)">
+                    Сохранить
+                </MudButton>
+                <MudButton Color="Color.Secondary" Variant="Variant.Outlined" OnClick="()=>isEditingUsername=false">
+                    Отмена
+                </MudButton>
+            }
+        </div>
+
+        <MudDivider Class="my-2" />
+        
+        <MudGrid>
+            <MudItem xs="6">
+                <MudPaper Class="p-2 text-center">
+                    <MudText Typo="Typo.subtitle2">Комментарии</MudText>
+                    <MudText Typo="Typo.h6">@model?.CommentsCount</MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="6">
+                <MudPaper Class="p-2 text-center">
+                    <MudText Typo="Typo.subtitle2">Оценки</MudText>
+                    <MudText Typo="Typo.h6">@model?.RatingsCount</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudStack>
+</MudPaper>
+
+@code {
+    private UserProfileDto? model;
+    private string? username;
+    private bool isEditingUsername = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProfileAsync();
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        try
+        {
+            model = await UserApi.GetProfileAsync();
+            username = model?.UserName;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Не удалось загрузить профиль.", Severity.Error);
+            Console.Error.WriteLine(ex);
+        }
+    }
+
+    private async Task SaveUsername()
+    {
+        if (string.IsNullOrWhiteSpace(username) || model == null) return;
+
+        var dto = new UpdateUserProfileDto
+        {
+            UserName = username
+        };
+
+        try
+        {
+            var (ok, error) = await UserApi.UpdateProfileAsync(dto);
+            if (ok)
+            {
+                model.UserName = username;
+                Snackbar.Add("UserName обновлён.", Severity.Success);
+                isEditingUsername = false;
+            }
+            else
+            {
+                Snackbar.Add(error ?? "Не удалось обновить UserName.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            Snackbar.Add("Ошибка при обновлении UserName.", Severity.Error);
+        }
+    }
+
+    private void CancelEdit()
+    {
+        username = model?.UserName;
+        isEditingUsername = false;
+    }
+
+    private async Task HandleSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) return;
+
+        try
+        {
+            var form = new MultipartFormDataContent();
+            var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+            form.Add(new StreamContent(stream), "file", file.Name);
+
+            var avatarUrl = await UserApi.UploadAvatarAsync(form);
+            if (!string.IsNullOrWhiteSpace(avatarUrl))
+            {
+                model!.AvatarUrl = avatarUrl;
+                Snackbar.Add("Аватар обновлён.", Severity.Success);
+                StateHasChanged();
+            }
+            else
+            {
+                Snackbar.Add("Не удалось загрузить аватар.", Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            Snackbar.Add("Ошибка при загрузке аватара.", Severity.Error);
+        }
+    }
+}

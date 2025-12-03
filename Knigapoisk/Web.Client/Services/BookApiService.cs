@@ -19,7 +19,7 @@ public class BookApiService
     public async Task<BookDto?> GetBookByIdAsync(int id) =>
         await _http.GetFromJsonAsync<BookDto>($"api/books/{id}");
     
-    public async Task<int?> AddBookAsync(string title, string description, IBrowserFile? imageFile, IBrowserFile? bookFile)
+    public async Task<bool> AddBookAsync(string title, string description, IBrowserFile? imageFile, IBrowserFile? bookFile)
     {
         var content = new MultipartFormDataContent();
 
@@ -27,27 +27,14 @@ public class BookApiService
         content.Add(new StringContent(description), "Description");
 
         if (imageFile != null)
-        {
-            var imageStream = imageFile.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
-            content.Add(new StreamContent(imageStream), "ImageUrl", imageFile.Name);
-        }
+            content.Add(new StreamContent(imageFile.OpenReadStream(10 * 1024 * 1024)), "ImageUrl", imageFile.Name);
 
         if (bookFile != null)
-        {
-            var fileStream = bookFile.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
-            content.Add(new StreamContent(fileStream), "FileUrl", bookFile.Name);
-        }
+            content.Add(new StreamContent(bookFile.OpenReadStream(50 * 1024 * 1024)), "FileUrl", bookFile.Name);
 
         var response = await _http.PostAsync("api/books", content);
 
-        if (!response.IsSuccessStatusCode)
-            return null;
-        
-        var location = response.Headers.Location?.AbsolutePath;
-        if (location == null) return null;
-
-        var segments = location.Split('/');
-        return int.TryParse(segments.Last(), out var id) ? id : null;
+        return response.IsSuccessStatusCode;
     }
     
     public async Task<bool> UpdateBookAsync(int id, string title, string description, IBrowserFile? imageFile, IBrowserFile? bookFile)

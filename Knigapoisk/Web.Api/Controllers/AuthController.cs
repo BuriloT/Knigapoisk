@@ -1,11 +1,11 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
 using Application.Auth.Dto;
 using Domain.Entities;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Options;
 
 namespace Web.Api.Controllers;
 
@@ -15,16 +15,19 @@ public class AuthController : ControllerBase
 {
     private readonly UserManager<User> _userManager;
     private readonly SignInManager<User> _signInManager;
-    private readonly IConfiguration _config;
-    
+    private readonly BearerTokenOptions _bearerTokenOptions;
+    private readonly TimeProvider _timeProvider;
+
     public AuthController(
         UserManager<User> userManager,
         SignInManager<User> signInManager,
-        IConfiguration config)
+        IOptionsMonitor<BearerTokenOptions> bearerTokenOptions,
+        TimeProvider timeProvider)
     {
         _userManager = userManager;
         _signInManager = signInManager;
-        _config = config;
+        _bearerTokenOptions = bearerTokenOptions.Get(IdentityConstants.BearerScheme);
+        _timeProvider = timeProvider;
     }
 
     [HttpPost("register")]
@@ -49,40 +52,32 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
+    [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
         var user = await _userManager.FindByEmailAsync(dto.Email);
-        if (user == null)
-            return Unauthorized("Invalid credentials");
+        if (user == null) return Unauthorized();
 
-        var result = await _signInManager.CheckPasswordSignInAsync(user, dto.Password, false);
-        if (!result.Succeeded)
-            return Unauthorized("Invalid credentials");
+        var check = await _signInManager.CheckPasswordSignInAsync(user, dto.Password, false);
+        if (!check.Succeeded) return Unauthorized();
 
-        var token = GenerateJwtToken(user);
-        return Ok(new { Token = token });
+        var principal = await _signInManager.CreateUserPrincipalAsync(user);
+        return SignIn(principal, IdentityConstants.BearerScheme);
     }
 
-    private string GenerateJwtToken(User user)
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    public async Task<ActionResult> Refresh([FromBody] RefreshRequest request)
     {
-        var claims = new[]
+        var refreshTokenProtector = _bearerTokenOptions.RefreshTokenProtector;
+        var refreshTicket = refreshTokenProtector.Unprotect(request.RefreshToken);
+        if (refreshTicket?.Properties?.ExpiresUtc is not { } expiresUtc || _timeProvider.GetUtcNow() >= expiresUtc ||
+            await _signInManager.ValidateSecurityStampAsync(refreshTicket.Principal) is not { } user)
         {
-            new Claim(ClaimTypes.NameIdentifier, user.Id),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
-        };
+            return Challenge();
+        }
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
-        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-        var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Audience"],
-            claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(double.Parse(_config["Jwt:ExpireMinutes"]!)),
-            signingCredentials: creds
-        );
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        var newPrincipal = await _signInManager.CreateUserPrincipalAsync(user);
+        return SignIn(newPrincipal, IdentityConstants.BearerScheme);
     }
 }

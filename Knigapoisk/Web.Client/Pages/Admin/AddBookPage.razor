@@ -1,0 +1,74 @@
+@page "/admin/books/add"
+@inject BookApiService BooksApi
+@inject AuthApiService Auth
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using Web.Client.Services
+
+<MudPaper Class="pa-4">
+    <MudText Typo="Typo.h4">Добавить книгу</MudText>
+
+    <MudForm @ref="_form">
+
+        <MudTextField Label="Название" @bind-Value="_title" Required="true" />
+        <MudTextField Label="Описание" @bind-Value="_description" Lines="4" Required="true" />
+
+        <p>Обложка</p>
+        <InputFile OnChange="e => _image = e.File" />
+
+        <p>Файл книги</p>
+        <InputFile OnChange="e => _file = e.File" />
+
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Add">
+            Сохранить
+        </MudButton>
+
+    </MudForm>
+</MudPaper>
+
+@code {
+    private MudForm _form = default!;
+    private string _title = "";
+    private string _description = "";
+    private IBrowserFile? _image;
+    private IBrowserFile? _file;
+    
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated || Auth.Role != "Admin")
+        {
+            Nav.NavigateTo("/");
+        }
+    }
+    
+    private async Task Add()
+    {
+        await _form.Validate();
+
+        if (!_form.IsValid) return;
+
+        try
+        {
+            var success = await BooksApi.AddBookAsync(_title, _description, _image, _file);
+
+            if (success)
+            {
+                Snackbar.Add("Книга успешно добавлена!", Severity.Success);
+                Nav.NavigateTo("/admin/books");
+            }
+            else
+            {
+                Snackbar.Add("Ошибка при добавлении книги", Severity.Error);
+            }
+        }
+        catch (IOException ex)
+        {
+            Snackbar.Add("Файл слишком большой! Пожалуйста, выберите меньший.", Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Произошла ошибка при добавлении книги", Severity.Error);
+        }
+    }
+}

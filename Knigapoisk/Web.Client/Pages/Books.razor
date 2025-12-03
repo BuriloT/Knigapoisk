@@ -39,9 +39,8 @@ else
                     </div>
                     
                     <div class="d-flex align-center mt-2">
-                        <MudText Typo="Typo.caption" Class="ml-2 text-secondary">
-                            @($"{book.Rating}/10")
-                        </MudText>
+                        <MudRating MaxValue="10" ReadOnly="true" SelectedValue="(int)book.Rating" Size="Size.Small" />
+                        <MudText Typo="Typo.caption" Class="ml-2 text-secondary">@($"{book.Rating}/10")</MudText>
                     </div>
 
                 </div>

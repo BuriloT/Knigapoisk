@@ -1,0 +1,119 @@
+@page "/admin/books/edit/{Id:int}"
+@inject BookApiService BooksApi
+@inject AuthApiService Auth
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+@using Application.Books
+@using MudBlazor
+@using Web.Client.Services
+
+<MudPaper Class="pa-4">
+
+    <MudText Typo="Typo.h4">Редактировать книгу</MudText>
+
+    @if (_loading)
+    {
+        <MudProgressCircular Indeterminate="true" />
+    }
+    else if (_book == null)
+    {
+        <p>Книга не найдена</p>
+    }
+    else
+    {
+        <MudForm @ref="_form">
+
+            <MudTextField Label="Название" @bind-Value="_title" Required="true" />
+            <MudTextField Label="Описание" @bind-Value="_description" Lines="4" Required="true" />
+
+            <p>Текущая обложка:</p>
+            @if (!string.IsNullOrWhiteSpace(_book.ImageUrl))
+            {
+                <MudAvatar Square="true" Size="Size.Large">
+                    <MudImage Src="@BooksApi.GetFileUrl(_book.ImageUrl)"></MudImage>
+                </MudAvatar>
+            }
+
+            <p>Новая обложка (если нужно заменить)</p>
+            <InputFile OnChange="e => _image = e.File" />
+
+            <p>Новый файл книги (если нужно заменить)</p>
+            <InputFile OnChange="e => _file = e.File" />
+
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Update">
+                Сохранить
+            </MudButton>
+
+        </MudForm>
+    }
+
+</MudPaper>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private MudForm _form = default!;
+    private BookDto? _book;
+    private string _title = "";
+    private string _description = "";
+    private IBrowserFile? _image;
+    private IBrowserFile? _file;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated || Auth.Role != "Admin")
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+        
+        try
+        {
+            _book = await BooksApi.GetBookByIdAsync(Id);
+
+            if (_book != null)
+            {
+                _title = _book.Title;
+                _description = _book.Description;
+            }
+        }
+        catch
+        {
+            Snackbar.Add("Ошибка при загрузке книги", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task Update()
+    {
+        await _form.Validate();
+
+        try
+        {
+            bool ok = await BooksApi.UpdateBookAsync(Id, _title, _description, _image, _file);
+
+            if (ok)
+            {
+                Snackbar.Add("Книга успешно обновлена!", Severity.Success);
+                Nav.NavigateTo("/admin/books");
+            }
+            else
+            {
+                Snackbar.Add("Ошибка при обновлении книги", Severity.Error);
+            }
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("Файл слишком большой! Пожалуйста, выберите меньший.", Severity.Error);
+        }
+        catch
+        {
+            Snackbar.Add("Произошла ошибка при обновлении книги", Severity.Error);
+        }
+    }
+    }
+}

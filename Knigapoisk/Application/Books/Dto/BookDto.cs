@@ -11,4 +11,5 @@ public record BookDto
     public string? FileUrl { get; init; }
     public decimal Rating { get; init; }
     public List<BookCommentDto> Comments { get; init; } = new();
+    public List<BookRatingDto> Ratings { get; init; } = new();
 }

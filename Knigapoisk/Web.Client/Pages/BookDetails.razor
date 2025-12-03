@@ -1,5 +1,7 @@
 @page "/books/{id:int}"
+@inject AuthApiService Auth
 @inject BookApiService BookApi
+@inject UserApiService UserApi
 @inject NavigationManager Navigation
 @using Application.Books
 @using MudBlazor
@@ -14,13 +16,13 @@ else
     <MudPaper Elevation="3" Class="pa-6 book-container">
 
         <div class="book-layout">
-            
+
             <div class="left-column">
                 <img src="@BookApi.GetFileUrl(book.ImageUrl)"
                      alt="@book.Title"
                      class="book-cover-large" />
             </div>
-            
+
             <div class="right-column">
 
                 <div class="title-row">
@@ -37,6 +39,12 @@ else
                     Рейтинг: @book.Rating / 10
                 </MudText>
 
+                <MudRating MaxValue="10"
+                           Size="Size.Medium"
+                           SelectedValue="@userRating"
+                           SelectedValueChanged="OnRatingChanged"
+                           ReadOnly="@(!Auth.IsAuthenticated || userHasRated)" />
+
                 <MudDivider Class="my-4" />
 
                 <MudText Typo="Typo.body1" Class="description-text">
@@ -44,35 +52,49 @@ else
                 </MudText>
 
                 <MudDivider Class="my-4" />
-                
+
                 <MudText Typo="Typo.h6" Class="mb-2">Комментарии</MudText>
 
-                @if (book.Comments != null && book.Comments.Any())
+                @if (Auth.IsAuthenticated)
                 {
-                    <MudStack Spacing="2">
-                        @foreach (var comment in book.Comments)
+                    <MudTextField @bind-Value="newComment" Placeholder="Написать комментарий..." Lines="2" FullWidth="true" />
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="AddComment"
+                               Disabled="@string.IsNullOrWhiteSpace(newComment)">
+                        Отправить
+                    </MudButton>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                        Войдите, чтобы оставить комментарий
+                    </MudText>
+                }
+
+                <MudStack Spacing="2" Class="mt-2">
+                    @if (book.Comments != null && book.Comments.Any())
+                    {
+                        @foreach (var comment in book.Comments.OrderByDescending(c => c.CreatedAt))
                         {
                             <MudPaper Elevation="1" Class="pa-3">
-                                <MudText Typo="Typo.subtitle2" Class="mb-1">
-                                    Пользователь: @comment.UserName
+                                <MudText Typo="Typo.subtitle2" Class="mb-1" Style="cursor:pointer; color:#1976d2;"
+                                         @onclick="() => NavigateToUser(comment.UserId)">
+                                    @comment.UserName
                                 </MudText>
-                                <MudText Typo="Typo.body2">
-                                    @comment.Content
-                                </MudText>
+                                <MudText Typo="Typo.body2">@comment.Content</MudText>
                                 <MudText Typo="Typo.caption" Class="text-secondary">
                                     @comment.CreatedAt.ToLocalTime().ToString("g")
                                 </MudText>
                             </MudPaper>
                         }
-                    </MudStack>
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">Пока нет комментариев.</MudText>
-                }
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">Пока нет комментариев.</MudText>
+                    }
+                </MudStack>
 
             </div>
-            
+
         </div>
 
     </MudPaper>
@@ -80,10 +102,65 @@ else
 
 @code {
     [Parameter] public int id { get; set; }
+
     private BookDto? book;
+    private int userRating;
+    private bool userHasRated = false;
+    private string newComment = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadBookAsync();
+    }
+
+    private async Task LoadBookAsync()
+    {
         book = await BookApi.GetBookByIdAsync(id);
+
+        if (book?.Ratings != null)
+        {
+            var currentUserId = await UserApi.GetCurrentUserIdAsync();
+
+            if (!string.IsNullOrWhiteSpace(currentUserId))
+            {
+                var myRating = book.Ratings.FirstOrDefault(r => r.UserId == currentUserId);
+                if (myRating != null)
+                {
+                    userRating = (int)myRating.Rating;
+                    userHasRated = true;
+                }
+            }
+        }
+    }
+
+    private async Task OnRatingChanged(int rating)
+    {
+        if (book == null) return;
+
+        var ok = await BookApi.AddRatingAsync(book.Id, rating);
+        if (ok)
+        {
+            userRating = rating;
+            userHasRated = true;
+            book = await BookApi.GetBookByIdAsync(book.Id);
+            StateHasChanged();
+        }
+    }
+
+    private async Task AddComment()
+    {
+        if (book == null || string.IsNullOrWhiteSpace(newComment)) return;
+
+        var ok = await BookApi.AddCommentAsync(book.Id, newComment);
+        if (ok)
+        {
+            newComment = string.Empty;
+            book = await BookApi.GetBookByIdAsync(book.Id);
+        }
+    }
+
+    private void NavigateToUser(string userId)
+    {
+        Navigation.NavigateTo($"/user/{userId}", forceLoad: false, replace: false);
     }
 }

@@ -21,6 +21,7 @@ public class BookService : IBookService
     {
         return await _context.Books
             .AsNoTracking()
+            .Include(x => x.Ratings)
             .Include(x => x.Comments)
                 .ThenInclude(c => c.User)
             .Select(x => new BookDto
@@ -31,6 +32,9 @@ public class BookService : IBookService
                 ImageUrl = x.ImageUrl,
                 FileUrl = x.FileUrl,
                 Rating = x.Rating,
+                Ratings = x.Ratings
+                    .Select(r => new BookRatingDto(r.UserId, r.Rating))
+                    .ToList(),
                 Comments = x.Comments
                     .Select(c => new BookCommentDto(
                         c.UserId,
@@ -46,6 +50,7 @@ public class BookService : IBookService
     {
         var x = await _context.Books
             .AsNoTracking()
+            .Include(x => x.Ratings)
             .Include(x => x.Comments)
                 .ThenInclude(c => c.User)
             .FirstOrDefaultAsync(x => x.Id == bookId);
@@ -60,6 +65,9 @@ public class BookService : IBookService
                 ImageUrl = x.ImageUrl,
                 FileUrl = x.FileUrl,
                 Rating = x.Rating,
+                Ratings = x.Ratings
+                    .Select(r => new BookRatingDto(r.UserId, r.Rating))
+                    .ToList(),
                 Comments = x.Comments
                     .Select(c => new BookCommentDto(
                         c.UserId,
@@ -97,7 +105,6 @@ public class BookService : IBookService
         
         entity.Title = dto.Title;
         entity.Description = dto.Description;
-        entity.Rating = dto.Rating;
         
         if (dto.ImageUrl != null)
         {

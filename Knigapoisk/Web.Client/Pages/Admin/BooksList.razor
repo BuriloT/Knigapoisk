@@ -1,0 +1,70 @@
+@page "/admin/books"
+@inject BookApiService BooksApi
+@inject AuthApiService Auth
+@inject NavigationManager Nav
+@using Application.Books
+@using MudBlazor
+@using Web.Client.Services
+
+<MudPaper Class="pa-4">
+
+    <MudText Typo="Typo.h4">Все книги</MudText>
+
+    <MudTable Items="_books" Hover="true">
+        <HeaderContent>
+            <MudTh>Обложка</MudTh>
+            <MudTh>Название</MudTh>
+            <MudTh>Описание</MudTh>
+            <MudTh>Действия</MudTh>
+        </HeaderContent>
+
+        <RowTemplate>
+            <MudTd>
+                @if (!string.IsNullOrWhiteSpace(context.ImageUrl))
+                {
+                    <MudAvatar Square="true" Size="Size.Large">
+                        <MudImage Src="@BooksApi.GetFileUrl(context.ImageUrl)"></MudImage>
+                    </MudAvatar>
+                }
+            </MudTd>
+
+            <MudTd>@context.Title</MudTd>
+            <MudTd>@context.Description</MudTd>
+
+            <MudTd>
+                <MudButton Href="@($"/admin/books/edit/{context.Id}")" FullWidth=true Color="Color.Primary" Variant="Variant.Filled">
+                    Редактировать
+                </MudButton>
+                <MudButton Color="Color.Error" FullWidth=true Variant="Variant.Filled" OnClick="() => Delete(context.Id)">
+                    Удалить
+                </MudButton>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+
+</MudPaper>
+
+@code {
+    private List<BookDto> _books = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated || Auth.Role != "Admin")
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+        
+        _books = await BooksApi.GetBooksAsync();
+    }
+
+    private async Task Delete(int id)
+    {
+        bool ok = await BooksApi.DeleteBookAsync(id);
+        if (ok)
+        {
+            _books = await BooksApi.GetBooksAsync();
+            StateHasChanged();
+        }
+    }
+}
